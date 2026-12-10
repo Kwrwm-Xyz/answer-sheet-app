@@ -34,7 +34,8 @@ import androidx.webkit.WebViewAssetLoader;
  * The whole app screen is the offline web page in assets/www, shown in a WebView.
  * This class only adds what a web page cannot do by itself on Android:
  * saving the A4 pages as a PDF, opening files, and the back button.
- * No internet is used: the app has no INTERNET permission.
+ * The page itself never uses the internet; only Google Play Billing (for the
+ * "Unlimited PDFs" subscription, see Subscription.java) talks to Google Play.
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -43,6 +44,8 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private ActivityResultLauncher<Intent> filePicker;
+    private Subscription subscription;
+    private String pendingPdf;   // the PDF waiting for a subscription to go through
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -124,6 +127,19 @@ public class MainActivity extends AppCompatActivity {
 
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
 
+        subscription = new Subscription(this, new Subscription.Listener() {
+            @Override
+            public void onSubscribed() {
+                toastInPage("Thank you! Unlimited PDFs are unlocked.");
+                if (pendingPdf != null) { String name = pendingPdf; pendingPdf = null; print(name); }
+            }
+
+            @Override
+            public void onError(String message) {
+                toastInPage(message);
+            }
+        });
+
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -138,6 +154,38 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (subscription != null) subscription.refresh();   // e.g. cancelled or renewed in Google Play
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (subscription != null) subscription.close();
+        super.onDestroy();
+    }
+
+    private void toastInPage(String text) {
+        webView.evaluateJavascript("window.appToast && window.appToast(" + org.json.JSONObject.quote(text) + ")", null);
+    }
+
+    /** Opens Android's print screen, where "Save as PDF" makes the A4 PDF. */
+    private void print(String name) {
+        PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
+        if (pm == null) {
+            Toast.makeText(this, "Printing is not available on this phone", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String job = (name == null || name.trim().isEmpty()) ? "Answer sheet" : name.trim();
+        PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(job);
+        PrintAttributes attrs = new PrintAttributes.Builder()
+                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                .build();
+        pm.print(job, adapter, attrs);
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         webView.saveState(outState);
@@ -148,19 +196,21 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void printPdf(final String name) {
             runOnUiThread(() -> {
-                PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
-                if (pm == null) {
-                    Toast.makeText(MainActivity.this, "Printing is not available on this phone", Toast.LENGTH_LONG).show();
-                    return;
+                if (subscription.canSavePdf()) {
+                    if (!subscription.isActive()) subscription.countPdf();   // uses up the free PDF
+                    print(name);
+                } else {
+                    pendingPdf = name;
+                    String price = subscription.price();
+                    webView.evaluateJavascript("window.showPaywall(" +
+                            (price == null ? "null" : org.json.JSONObject.quote(price)) + ")", null);
                 }
-                String job = (name == null || name.trim().isEmpty()) ? "Answer sheet" : name.trim();
-                PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(job);
-                PrintAttributes attrs = new PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                        .build();
-                pm.print(job, adapter, attrs);
             });
+        }
+
+        @JavascriptInterface
+        public void subscribe() {
+            runOnUiThread(() -> subscription.buy());
         }
     }
 }

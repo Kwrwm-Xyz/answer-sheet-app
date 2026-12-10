@@ -638,6 +638,20 @@
     }
   };
 
+  // ---------------------------------------------------------------- subscription (called by Android)
+  // The Android app gives the first PDF for free. After that it calls this to
+  // offer the Google Play subscription; the payment itself is handled by Google Play.
+  window.showPaywall = async function (price) {
+    const yes = await ask({
+      title: 'Unlock unlimited PDFs',
+      text: `Your first PDF was free. Get unlimited PDFs for ${price || '₹10'} every 2 months. ` +
+            'Renews automatically. Cancel anytime in Google Play → Payments & subscriptions.',
+      ok: 'Subscribe'
+    });
+    if (yes && window.AndroidBridge && window.AndroidBridge.subscribe) window.AndroidBridge.subscribe();
+  };
+  window.appToast = text => toast(text);
+
   // ---------------------------------------------------------------- back button (called by Android)
   window.handleBack = function () {
     if ($('#dialog').classList.contains('open')) { closeDialog(null); return true; }

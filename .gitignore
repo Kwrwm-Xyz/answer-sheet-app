@@ -4,3 +4,7 @@ app/build/
 local.properties
 *.apk
 node_modules/
+*.aab
+*.p12
+*.jks
+*.keystore

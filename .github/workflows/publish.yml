@@ -1,5 +1,8 @@
 # On every push to main: builds the Android app and publishes it as a direct download:
 #   https://github.com/<user>/<repo>/releases/download/apk/answer-sheet.apk
+# It also builds the Google Play upload file (answer-sheet-play.aab), signed with
+# the upload key from the repository secrets, and attaches it to the workflow run
+# (Actions tab -> the run -> Artifacts). It is not made public.
 # (The web app itself is hosted on Netlify, see netlify.toml.)
 name: Build Android app
 
@@ -27,11 +30,32 @@ jobs:
       # GitHub's Ubuntu runners already include the Android SDK (ANDROID_HOME).
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.11.1'
       - name: Build APK
         run: gradle assembleDebug --no-daemon
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk answer-sheet.apk
+      - name: Build the Google Play bundle (.aab)
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$UPLOAD_KEYSTORE_BASE64" ] || [ -z "$UPLOAD_KEY_PASSWORD" ]; then
+            echo "::warning::Upload key secrets are not set, so no Google Play bundle was built."
+            exit 0
+          fi
+          export UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload-key.p12"
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$UPLOAD_KEYSTORE_FILE"
+          gradle bundleRelease --no-daemon
+          rm -f "$UPLOAD_KEYSTORE_FILE"
+          cp app/build/outputs/bundle/release/app-release.aab answer-sheet-play.aab
+          jarsigner -verify answer-sheet-play.aab | tail -1
+      - name: Save the Google Play bundle
+        if: hashFiles('answer-sheet-play.aab') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: answer-sheet-play-aab
+          path: answer-sheet-play.aab
       - name: Publish the APK as a direct download
         env:
           GH_TOKEN: ${{ github.token }}

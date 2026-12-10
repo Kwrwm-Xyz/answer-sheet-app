@@ -638,19 +638,33 @@
     }
   };
 
-  // ---------------------------------------------------------------- subscription (called by Android)
-  // The Android app gives the first PDF for free. After that it calls this to
-  // offer the Google Play subscription; the payment itself is handled by Google Play.
-  window.showPaywall = async function (price) {
+  // ---------------------------------------------------------------- ads / "Remove ads" (Android app)
+  // The Android app shows ads to free users; the "Remove ads" Google Play
+  // subscription turns them off. The payment itself is handled by Google Play.
+  const bridge = window.AndroidBridge;
+  const hasAds = !!(bridge && bridge.isAdFree);
+  const price = () => (bridge.removeAdsPrice && bridge.removeAdsPrice()) || '₹10';
+  async function removeAds() {
     const yes = await ask({
-      title: 'Unlock unlimited PDFs',
-      text: `Your first PDF was free. Get unlimited PDFs for ${price || '₹10'} every 2 months. ` +
-            'Renews automatically. Cancel anytime in Google Play → Payments & subscriptions.',
+      title: 'Remove ads',
+      text: `No more ads for ${price()} a week. Renews automatically every week. ` +
+            'Cancel anytime in Google Play → Payments & subscriptions.',
       ok: 'Subscribe'
     });
-    if (yes && window.AndroidBridge && window.AndroidBridge.subscribe) window.AndroidBridge.subscribe();
+    if (yes) bridge.subscribe();
+  }
+  window.setAdFree = function (adFree) {
+    if (!hasAds) return;
+    $('#adsCard').hidden = false;
+    $('#adsText').textContent = adFree
+      ? 'Ads are removed. Thank you for supporting Answer Sheet!'
+      : `The app is free with ads. Remove them for ${price()} a week.`;
+    $('#btnRemoveAds').textContent = adFree ? 'Manage subscription' : 'Remove ads';
+    $('#btnRemoveAds').onclick = adFree ? () => bridge.manageSubscription() : removeAds;
   };
+  window.offerRemoveAds = () => toast(`Remove ads for ${price()}/week`, 'Remove ads', removeAds);
   window.appToast = text => toast(text);
+  if (hasAds) window.setAdFree(bridge.isAdFree());
 
   // ---------------------------------------------------------------- back button (called by Android)
   window.handleBack = function () {

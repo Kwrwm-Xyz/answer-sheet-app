@@ -18,6 +18,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -34,8 +35,8 @@ import androidx.webkit.WebViewAssetLoader;
  * The whole app screen is the offline web page in assets/www, shown in a WebView.
  * This class only adds what a web page cannot do by itself on Android:
  * saving the A4 pages as a PDF, opening files, and the back button.
- * The page itself never uses the internet; only Google Play Billing (for the
- * "Unlimited PDFs" subscription, see Subscription.java) talks to Google Play.
+ * The page itself never uses the internet. Free users see AdMob ads (Ads.java);
+ * the "Remove ads" subscription (Subscription.java) turns them off.
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -45,7 +46,9 @@ public class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> fileCallback;
     private ActivityResultLauncher<Intent> filePicker;
     private Subscription subscription;
-    private String pendingPdf;   // the PDF waiting for a subscription to go through
+    private Ads ads;
+    private int adsShown;             // full-screen ads shown since the app started
+    private boolean offerRemoveAds;   // suggest "Remove ads" when the user comes back
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -65,11 +68,16 @@ public class MainActivity extends AppCompatActivity {
         // Android 15+ draws apps edge to edge, behind the status bar, navigation
         // bar and keyboard. Keep the page clear of them with padding; the dark
         // frame shows behind the bars (with light icons), like the old status bar.
-        FrameLayout root = new FrameLayout(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#1E2A44"));
-        root.addView(webView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(webView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout bannerSlot = new FrameLayout(this);   // the ad banner, under the page
+        bannerSlot.setBackgroundColor(Color.parseColor("#F4F6FA"));
+        root.addView(bannerSlot, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         setContentView(root);
+        ads = new Ads(this, bannerSlot);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(false);
         WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightNavigationBars(false);
@@ -129,9 +137,14 @@ public class MainActivity extends AppCompatActivity {
 
         subscription = new Subscription(this, new Subscription.Listener() {
             @Override
+            public void onChanged(boolean active) {
+                ads.setEnabled(!active);
+                webView.evaluateJavascript("window.setAdFree && window.setAdFree(" + active + ")", null);
+            }
+
+            @Override
             public void onSubscribed() {
-                toastInPage("Thank you! Unlimited PDFs are unlocked.");
-                if (pendingPdf != null) { String name = pendingPdf; pendingPdf = null; print(name); }
+                toastInPage("Thank you! Ads are removed.");
             }
 
             @Override
@@ -139,6 +152,7 @@ public class MainActivity extends AppCompatActivity {
                 toastInPage(message);
             }
         });
+        ads.setEnabled(!subscription.isActive());
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -157,10 +171,24 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (subscription != null) subscription.refresh();   // e.g. cancelled or renewed in Google Play
+        if (ads != null) ads.resume();
+        if (offerRemoveAds && !subscription.isActive()) {
+            offerRemoveAds = false;
+            String price = subscription.price();
+            webView.evaluateJavascript("window.offerRemoveAds && window.offerRemoveAds(" +
+                    (price == null ? "null" : org.json.JSONObject.quote(price)) + ")", null);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (ads != null) ads.pause();
+        super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (ads != null) ads.destroy();
         if (subscription != null) subscription.close();
         super.onDestroy();
     }
@@ -196,21 +224,40 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void printPdf(final String name) {
             runOnUiThread(() -> {
-                if (subscription.canSavePdf()) {
-                    if (!subscription.isActive()) subscription.countPdf();   // uses up the free PDF
-                    print(name);
-                } else {
-                    pendingPdf = name;
-                    String price = subscription.price();
-                    webView.evaluateJavascript("window.showPaywall(" +
-                            (price == null ? "null" : org.json.JSONObject.quote(price)) + ")", null);
-                }
+                // Free users see a full-screen ad first; after every 2nd one,
+                // "Remove ads" is suggested when they come back from the PDF.
+                if (ads.showThen(() -> print(name)) && ++adsShown % 2 == 0) offerRemoveAds = true;
             });
         }
 
         @JavascriptInterface
         public void subscribe() {
             runOnUiThread(() -> subscription.buy());
+        }
+
+        @JavascriptInterface
+        public boolean isAdFree() {
+            return subscription.isActive();
+        }
+
+        @JavascriptInterface
+        public String removeAdsPrice() {
+            String p = subscription.price();
+            return p == null ? "" : p;
+        }
+
+        /** Google Play's page for cancelling or changing the subscription. */
+        @JavascriptInterface
+        public void manageSubscription() {
+            runOnUiThread(() -> {
+                Uri uri = Uri.parse("https://play.google.com/store/account/subscriptions?sku="
+                        + Subscription.PRODUCT_ID + "&package=" + getPackageName());
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (ActivityNotFoundException e) {
+                    toastInPage("Open Google Play → Payments & subscriptions");
+                }
+            });
         }
     }
 }

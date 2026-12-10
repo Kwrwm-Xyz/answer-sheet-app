@@ -9,6 +9,16 @@ plugins {
 def uploadKeystore = System.getenv('UPLOAD_KEYSTORE_FILE')
 def uploadPassword = System.getenv('UPLOAD_KEY_PASSWORD')
 
+// AdMob ids. Google's test ids are used until you put your own in
+// gradle.properties (ADMOB_APP_ID, ADMOB_BANNER_ID, ADMOB_INTERSTITIAL_ID).
+// Debug builds always use the test ids, so you never click your own real ads.
+def testAds = [app: 'ca-app-pub-3940256099942544~3347511713',
+               banner: 'ca-app-pub-3940256099942544/9214589741',
+               interstitial: 'ca-app-pub-3940256099942544/1033173712']
+def realAds = [app: project.findProperty('ADMOB_APP_ID') ?: testAds.app,
+               banner: project.findProperty('ADMOB_BANNER_ID') ?: testAds.banner,
+               interstitial: project.findProperty('ADMOB_INTERSTITIAL_ID') ?: testAds.interstitial]
+
 android {
     namespace 'xyz.kwrwm.answersheet'
     compileSdk 36
@@ -17,8 +27,8 @@ android {
         applicationId 'xyz.kwrwm.answersheet'
         minSdk 24
         targetSdk 36
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
 
     signingConfigs {
@@ -33,12 +43,24 @@ android {
         }
     }
 
+    buildFeatures {
+        resValues true
+    }
+
     buildTypes {
+        debug {
+            manifestPlaceholders = [admobAppId: testAds.app]
+            resValue 'string', 'admob_banner_id', testAds.banner
+            resValue 'string', 'admob_interstitial_id', testAds.interstitial
+        }
         release {
             minifyEnabled false
             if (uploadKeystore && uploadPassword) {
                 signingConfig signingConfigs.upload
             }
+            manifestPlaceholders = [admobAppId: realAds.app]
+            resValue 'string', 'admob_banner_id', realAds.banner
+            resValue 'string', 'admob_interstitial_id', realAds.interstitial
         }
     }
     compileOptions {
@@ -52,4 +74,6 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'com.android.billingclient:billing:8.0.0'
+    implementation 'com.google.android.gms:play-services-ads:24.4.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
 }

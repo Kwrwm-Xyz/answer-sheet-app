@@ -19,22 +19,22 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The "Unlimited PDFs" subscription, sold through Google Play Billing.
+ * The "Remove ads" subscription, sold through Google Play Billing.
  *
  * In Play Console (Monetize → Subscriptions) create:
- *   product id  unlimited_pdfs
- *   base plan   auto-renewing, every 2 months, ₹10
+ *   product id  remove_ads
+ *   base plan   auto-renewing, weekly, ₹10
  *
- * The first PDF is free (FREE_PDFS). The subscription state is cached on the
- * phone so the app keeps working offline, and is re-checked with Google Play
- * every time the app starts.
+ * The subscription state is cached on the phone so the app works offline,
+ * and is re-checked with Google Play every time the app comes to the front.
  */
 class Subscription {
 
-    static final String PRODUCT_ID = "unlimited_pdfs";
-    static final int FREE_PDFS = 1;
+    static final String PRODUCT_ID = "remove_ads";
 
     interface Listener {
+        /** The subscription started or ended (called on the UI thread). */
+        void onChanged(boolean active);
         /** A purchase just went through (called on the UI thread). */
         void onSubscribed();
         /** The payment failed or was not possible (called on the UI thread). */
@@ -74,15 +74,6 @@ class Subscription {
                 // enableAutoServiceReconnection() reconnects on the next call.
             }
         });
-    }
-
-    /** True if this PDF may be saved: still free, or subscribed. */
-    boolean canSavePdf() {
-        return isActive() || prefs.getInt("pdfs_saved", 0) < FREE_PDFS;
-    }
-
-    void countPdf() {
-        prefs.edit().putInt("pdfs_saved", prefs.getInt("pdfs_saved", 0) + 1).apply();
     }
 
     boolean isActive() {
@@ -128,7 +119,7 @@ class Subscription {
                     for (Purchase p : purchases) {
                         if (isOurs(p)) { active = true; acknowledge(p); }
                     }
-                    prefs.edit().putBoolean("active", active).apply();
+                    setActive(active);
                 });
     }
 
@@ -140,16 +131,22 @@ class Subscription {
                 if (isOurs(p)) { bought = true; acknowledge(p); }
             }
             if (bought) {
-                prefs.edit().putBoolean("active", true).apply();
+                setActive(true);
                 activity.runOnUiThread(listener::onSubscribed);
             }
         } else if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-            prefs.edit().putBoolean("active", true).apply();
+            setActive(true);
             refresh();
             activity.runOnUiThread(listener::onSubscribed);
         } else if (code != BillingClient.BillingResponseCode.USER_CANCELED) {
             activity.runOnUiThread(() -> listener.onError("The payment didn't go through. You weren't charged."));
         }
+    }
+
+    private void setActive(boolean active) {
+        if (active == isActive()) return;
+        prefs.edit().putBoolean("active", active).apply();
+        activity.runOnUiThread(() -> listener.onChanged(active));
     }
 
     private boolean isOurs(Purchase p) {

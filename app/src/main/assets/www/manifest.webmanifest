@@ -1,0 +1,13 @@
+{
+  "name": "Answer Sheet",
+  "short_name": "Answer Sheet",
+  "description": "Turn your answers into A4 PDF pages with a grid of boxes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F6FA",
+  "theme_color": "#1E2A44",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

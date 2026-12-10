@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Answer Sheet web app",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server.js",
+      "serverReadyAction": { "pattern": "http://localhost:(\d+)", "uriFormat": "http://localhost:%s", "action": "openExternally" }
+    }
+  ]
+}

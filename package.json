@@ -1,0 +1,9 @@
+{
+  "name": "answer-sheet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turns your answers into A4 PDF pages with a grid of boxes. Web app and Android app, works offline.",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

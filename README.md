@@ -23,9 +23,9 @@ Then open http://localhost:5178
    The settings come from `netlify.toml` (nothing to build), so just click **Deploy**.
 3. Every push updates the site. The web app is at `https://<your-site>.netlify.app/`.
 
-The Android app is built by GitHub on every push and downloads directly from
-`https://<your-site>.netlify.app/answer-sheet.apk`
-(or https://github.com/Kwrwm-Xyz/answer-sheet-app/releases/download/apk/answer-sheet.apk).
+The Android app is on Google Play: https://play.google.com/store/apps/details?id=xyz.kwrwm.answersheet
+(the old `https://<your-site>.netlify.app/answer-sheet.apk` link goes there too).
+GitHub builds it on every push; see `play-store/LISTING.md` for uploading a new version.
 
 ## How to use
 

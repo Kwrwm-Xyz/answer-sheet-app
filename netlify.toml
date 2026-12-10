@@ -4,11 +4,10 @@
   publish = "app/src/main/assets/www"
   command = "echo 'No build needed'"
 
-# The Android app is built on GitHub (see .github/workflows/publish.yml).
-# This makes  https://<your-site>.netlify.app/answer-sheet.apk  download it.
+# The Android app is on Google Play. Old links to the APK go to its Play page.
 [[redirects]]
   from = "/answer-sheet.apk"
-  to = "https://github.com/Kwrwm-Xyz/answer-sheet-app/releases/download/apk/answer-sheet.apk"
+  to = "https://play.google.com/store/apps/details?id=xyz.kwrwm.answersheet"
   status = 302
 
 [[headers]]

@@ -1,0 +1,17 @@
+# Netlify hosting for the Answer Sheet web app.
+# The web app is plain files, so there is nothing to build.
+[build]
+  publish = "app/src/main/assets/www"
+  command = "echo 'No build needed'"
+
+# The Android app is built on GitHub (see .github/workflows/publish.yml).
+# This makes  https://<your-site>.netlify.app/answer-sheet.apk  download it.
+[[redirects]]
+  from = "/answer-sheet.apk"
+  to = "https://github.com/Kwrwm-Xyz/answer-sheet-app/releases/download/apk/answer-sheet.apk"
+  status = 302
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

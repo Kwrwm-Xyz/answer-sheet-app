@@ -1,10 +1,7 @@
-# On every push to main:
-#   1. builds the Android app (APK)
-#   2. puts the web app online with GitHub Pages, with the APK next to it as a direct download:
-#        web app:     https://<user>.github.io/<repo>/
-#        Android app: https://<user>.github.io/<repo>/answer-sheet.apk
-# One-time setup on GitHub: Settings -> Pages -> Source: "GitHub Actions".
-name: Publish
+# On every push to main: builds the Android app and publishes it as a direct download:
+#   https://github.com/<user>/<repo>/releases/download/apk/answer-sheet.apk
+# (The web app itself is hosted on Netlify, see netlify.toml.)
+name: Build Android app
 
 on:
   push:
@@ -12,12 +9,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: apk
   cancel-in-progress: true
 
 jobs:
@@ -37,34 +32,12 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk answer-sheet.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: answer-sheet-apk
-          retention-days: 30
-          path: answer-sheet.apk
-
-  web:
-    needs: apk
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Copy the web app and put the APK next to it
-        run: cp -r app/src/main/assets/www site
-      - uses: actions/download-artifact@v4
-        with:
-          name: answer-sheet-apk
-          path: site
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    needs: web
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish the APK as a direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk answer-sheet.apk \
+            --title "Answer Sheet Android app" \
+            --notes "Download answer-sheet.apk, open it on your phone and install. Works fully offline." \
+            --target "$GITHUB_SHA" --latest

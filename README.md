@@ -16,13 +16,16 @@ npm start
 
 Then open http://localhost:5178
 
-## Put it online
+## Put it online (Netlify)
 
-1. In VS Code: Source Control → **Publish Branch** → public repository.
-2. On GitHub: **Settings → Pages → Source: GitHub Actions**.
-3. The "Publish web app" workflow puts it at `https://<your-user>.github.io/<repo-name>/`.
+1. In VS Code: Source Control → **Publish Branch** → public repository `answer-sheet-app`.
+2. On https://app.netlify.com: **Add new site → Import an existing project → GitHub** → pick `answer-sheet-app`.
+   The settings come from `netlify.toml` (nothing to build), so just click **Deploy**.
+3. Every push updates the site. The web app is at `https://<your-site>.netlify.app/`.
 
-The "Build Android app" workflow builds the APK on every push (Actions → run → Artifacts).
+The Android app is built by GitHub on every push and downloads directly from
+`https://<your-site>.netlify.app/answer-sheet.apk`
+(or https://github.com/Kwrwm-Xyz/answer-sheet-app/releases/download/apk/answer-sheet.apk).
 
 ## How to use
 

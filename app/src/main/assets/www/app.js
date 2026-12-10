@@ -665,10 +665,8 @@
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
-  // Web app online: show the Android app download when the APK is published next to it.
-  if (!window.AndroidBridge && location.protocol !== "file:") {
-    fetch("answer-sheet.apk", { method: "HEAD" })
-      .then(r => { if (r.ok) $("#getApp").hidden = false; })
-      .catch(() => {});
+  // Web app online: show the Android app download (not inside the Android app, not on localhost).
+  if (!window.AndroidBridge && /^https?:$/.test(location.protocol) && !/^(localhost|127.0.0.1)$/.test(location.hostname)) {
+    $("#getApp").hidden = false;
   }
 })();
